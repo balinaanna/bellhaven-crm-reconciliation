@@ -79,10 +79,16 @@ def create_app(root=DEFAULT_DATA, token=None, crm=None):
         if tab not in groups: tab = 'queue'
         items = groups[tab]
         selected = next((r for r in items if r['id'] == request.args.get('id')), items[0] if items else None)
-        changes = []; target = None
+        changes = []; target = None; survivor = None; duplicate_reason = ""
         if selected and selected['action']:
             a = selected['action']; target_id = a.get('account_id', a.get('old_account_id', selected['finding']['selected_account_id']))
             target = selected['expected'].get(target_id)
+            if a['type'] == 'possible_duplicate':
+                survivor_id = next(c['after'] for c in a['changes'] if c['field'] == 'duplicate_of_account')
+                survivor = selected['expected'][survivor_id]
+                match = next(c for c in selected['finding']['candidates'] if c['account']['account_id'] == survivor_id)
+                signals = [label for flag, label in zip(match['rank'], ['administrator', 'phone', 'name']) if flag]
+                duplicate_reason = 'Same address and care type; the account proposed to keep has stronger website agreement on ' + ', '.join(signals) + '.'
             changes = a.get('changes', [])[:]
             for k, v in a.get('fields', a.get('create_fields', {})).items():
                 changes.append({'field': k, 'before': 'New account', 'after': v})
@@ -97,11 +103,12 @@ def create_app(root=DEFAULT_DATA, token=None, crm=None):
             return 'Bellhaven community website page.'
 
         def display(field, value):
-            if field in ('parent_id', 'duplicate_of_account'): return names.get(value, value or 'No parent')
+            if field == 'parent_id': return names.get(value, value or 'No parent')
+            if field == 'duplicate_of_account': return names.get(value, value or 'Not linked')
             return value if value not in ('', None) else 'Not set'
         return render_template('review.html', rows=items, selected=selected, tab=tab,
             counts={k:len(v) for k,v in groups.items()}, changes=changes, target=target,
-            labels=LABELS, display=display, basis=basis, writes_enabled=client is not None,
+            labels=LABELS, display=display, basis=basis, survivor=survivor, duplicate_reason=duplicate_reason, writes_enabled=client is not None,
             reviewer=session.get('reviewer',''), names=names)
 
     @app.post('/refresh')
