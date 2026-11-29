@@ -62,6 +62,9 @@ def create_app(root=DEFAULT_DATA, token=None, crm=None):
             r['expected'] = json.loads(r['expected_json'])
             r['title'] = r['finding']['title']
             r['action_label'] = ACTION_NAMES.get(r['action']['type'], '') if r['action'] else 'Review evidence'
+            if r['action'] and r['action']['type'] == 'update':
+                fields = [c['field'] for c in r['action']['changes']]
+                r['action_label'] = 'Update CRM ' + ', '.join(LABELS.get(k, k).lower() for k in fields)
         return rows, names
 
     @app.get('/')
@@ -84,12 +87,21 @@ def create_app(root=DEFAULT_DATA, token=None, crm=None):
             for k, v in a.get('fields', a.get('create_fields', {})).items():
                 changes.append({'field': k, 'before': 'New account', 'after': v})
             if a['type'] == 'chow': changes.append({'field': 'chow_current_account', 'before': target.get('chow_current_account') or 'Not linked', 'after': 'ID of the new account'})
+        def basis(field):
+            if field == 'parent_id': return 'Proposed from inclusion on the Bellhaven website; parent ID comes from CRM.'
+            if field in ('status', 'duplicate_of_account'): return 'Review decision based on the evidence below; not a website field.'
+            if field == 'chow_current_account': return 'Billing SOP: link the preserved account to the new CRM account.'
+            if field == 'billing_zip': return 'Website physical-address ZIP. Confirm it also applies to billing.'
+            if field == 'care_type': return 'Website care offerings, mapped to CRM terminology.'
+            if field in ('billing_street', 'billing_city', 'billing_state'): return 'Website physical address, proposed for the new CRM account.'
+            return 'Bellhaven community website page.'
+
         def display(field, value):
             if field in ('parent_id', 'duplicate_of_account'): return names.get(value, value or 'No parent')
             return value if value not in ('', None) else 'Not set'
         return render_template('review.html', rows=items, selected=selected, tab=tab,
             counts={k:len(v) for k,v in groups.items()}, changes=changes, target=target,
-            labels=LABELS, display=display, writes_enabled=client is not None,
+            labels=LABELS, display=display, basis=basis, writes_enabled=client is not None,
             reviewer=session.get('reviewer',''), names=names)
 
     @app.post('/refresh')
