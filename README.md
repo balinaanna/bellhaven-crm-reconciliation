@@ -60,7 +60,7 @@ If the latest collection failed, matching stops. Use `--run-id <complete-run-id>
 - Inactive records and competing matches require investigation. A single CRM account cannot silently match multiple website locations.
 - Care mappings: Memory Support → Memory Care; Short-Term Rehabilitation & Nursing → Skilled Nursing; Assisted Living and Independent Living retain their labels. Multiple offerings remain visible and flagged for review because the API schema does not define how its single care_type field represents combinations. Phone discrepancies are shown as evidence, not silently updated.
 
-Reports have stable proposal keys and are deterministic on the same inputs. The review app provides decision persistence, stale-data checks at approval, and resumable writes. Daily schedule configuration remains a subsequent milestone.
+Reports have stable proposal keys and are deterministic on the same inputs. The review app provides decision persistence, stale-data checks at approval, and resumable writes. An example daily cron configuration is included below.
 
 ## Review app
 
@@ -76,7 +76,7 @@ To enable approved writes, stop the read-only server and run:
 python3 app.py
 ```
 
-Supply the token at the hidden prompt (or set `BELLHAVEN_API_TOKEN`). The token stays in server memory. Approval requires a reviewer name and a valid local form token. The app binds only to loopback. This is a single-user local tool, not a hosted authenticated service.
+Supply the token at the hidden prompt (or set `BELLHAVEN_API_TOKEN`). The token stays in server memory. Decisions automatically record “Local reviewer”; approval requires a valid local form token. The app binds only to loopback. This is a single-user local tool, not a hosted authenticated service.
 
 **Approve and apply** saves approval, checks current CRM records and billing conditions, executes that specific action, then reads the account back. Only verified changes show as applied. The history links to the CRM browser after success. Rejection requires a reason and never writes to CRM. Investigation decisions save a reason locally without pretending to resolve the evidence.
 
@@ -102,3 +102,23 @@ Action identities exclude scan timestamps and before-values. Unchanged approved,
 - The live GET adapter has been checked against the sandbox. Write behavior and failure recovery are tested against a fake CRM; first real approval is still needed to verify the sandbox's undocumented create/update response behavior end to end.
 
 Keep a backup of `data/` before your recorded review. The final assignment still requires your real approvals, CRM verification, demo recording, and submission materials.
+
+## Daily schedule (example, not installed)
+
+`scripts/daily.cron` runs collection and queue refresh at 06:00 in the machine's
+local timezone using `scripts/daily.sh`. Replace the example checkout path before
+adding the entry with `crontab -e`. The machine must be awake at the scheduled time.
+
+Create the virtual environment and install requirements as above. Supply
+`BELLHAVEN_API_TOKEN` through a private, Git-ignored `.env` shell file and restrict
+its permissions with `chmod 600 .env`. Never put the token in the cron entry.
+Create `data/` before scheduling so log redirection can succeed.
+
+The script stops if collection fails and never approves or executes CRM changes.
+Keep the same `data/` directory across runs: it stores decisions and write history.
+Output goes to `data/daily.log`; automated alerts and log rotation are future work.
+
+Rerun verification on 2026-11-29: a fresh read-only collection retrieved 35
+website locations, 127 CRM accounts, and 67 contacts. Two queue refreshes retained
+all 27 saved decisions and execution states. Findlay produced a new, non-writing
+care-offerings investigation; its approved parent correction did not reopen.

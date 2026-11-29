@@ -1,0 +1,5 @@
+# Example user crontab: daily at 06:00 in the machine's local timezone.
+# Replace /absolute/path/bellhaven-crm-reconciliation with your checkout path.
+# Set up .venv and a private .env containing BELLHAVEN_API_TOKEN first.
+# Keep data/ between runs; it contains the decision history.
+0 6 * * * /bin/sh /absolute/path/bellhaven-crm-reconciliation/scripts/daily.sh >> /absolute/path/bellhaven-crm-reconciliation/data/daily.log 2>&1
