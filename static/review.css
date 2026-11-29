@@ -3,3 +3,5 @@
 .section-intro{font-size:15px;color:#526770;margin-bottom:18px}.field-source{display:block;font-size:13px;font-weight:400;line-height:1.5;color:#526770;margin-top:7px}.source-label{font-size:13px!important;color:#526770;margin-bottom:14px}.change-first{margin-top:20px}.match-reason{margin-top:20px;padding-top:20px;border-top:1px solid #e0e7e9;font-size:14px}.match-reason h4{margin-bottom:8px}.match-reason ul{margin:8px 0 12px;padding-left:20px}.evidence-grid dd small{font-size:12px}.after a{white-space:nowrap}
 
 .duplicate-pair{display:grid;grid-template-columns:1fr 1fr;gap:24px}.duplicate-pair>div{border-left:3px solid #b4c8be;padding-left:16px}.duplicate-pair>div:last-child{border-color:#d5bd8f}.duplicate-pair h3{font-size:16px;margin-bottom:12px}.duplicate-pair p{font-size:15px}.duplicate-pair code{display:block;margin-top:10px}.duplicate-reason{font-size:14px;margin-top:18px;color:#526770}@media(max-width:650px){.duplicate-pair{grid-template-columns:1fr}}
+
+.reject-choice{margin:14px 0}.decision-note{margin-bottom:14px}

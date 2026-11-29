@@ -131,11 +131,26 @@ class ReviewTests(unittest.TestCase):
         response=client.get('/')
         self.assertEqual(response.status_code,200)
         self.assertIn(b'Approve and apply',response.data)
+        self.assertNotIn(b'name="reviewer"',response.data)
         self.assertEqual(crm.writes,[])
         self.assertEqual(client.post('/decision/'+key,data={'choice':'approve','reviewer':'Anna'}).status_code,400)
         with client.session_transaction() as sess: csrf=sess['csrf']
-        response=client.post('/decision/'+key,data={'choice':'reject','reviewer':'Anna','reason':'Not convinced','csrf':csrf},follow_redirects=True)
+        client.post('/decision/'+key,data={'choice':'reject','csrf':csrf})
+        with connect(self.root) as db:
+            self.assertEqual(db.execute('SELECT decision FROM proposals WHERE id=?',(key,)).fetchone()[0],'pending')
+        response=client.post('/decision/'+key,data={'choice':'reject','reason':'Not convinced','csrf':csrf},follow_redirects=True)
         self.assertEqual(response.status_code,200);self.assertEqual(crm.writes,[])
+
+    def test_ui_approval_without_name_or_reason(self):
+        a=dict(ACCOUNT,name='Old name');key=self.seed([a])[0]['id'];crm=FakeCRM([PARENT,a])
+        client=create_app(self.root,crm=crm).test_client()
+        client.get('/')
+        with client.session_transaction() as sess: csrf=sess['csrf']
+        response=client.post('/decision/'+key,data={'choice':'approve','csrf':csrf},follow_redirects=True)
+        self.assertEqual(response.status_code,200)
+        with connect(self.root) as db:
+            row=db.execute('SELECT reviewer,decision,execution FROM proposals WHERE id=?',(key,)).fetchone()
+            self.assertEqual(tuple(row),('Local reviewer','approved','applied'))
 
     def test_host_header_rejected(self):
         self.seed([ACCOUNT]);client=create_app(self.root).test_client()

@@ -109,7 +109,7 @@ def create_app(root=DEFAULT_DATA, token=None, crm=None):
         return render_template('review.html', rows=items, selected=selected, tab=tab,
             counts={k:len(v) for k,v in groups.items()}, changes=changes, target=target,
             labels=LABELS, display=display, basis=basis, survivor=survivor, duplicate_reason=duplicate_reason, writes_enabled=client is not None,
-            reviewer=session.get('reviewer',''), names=names)
+            names=names)
 
     @app.post('/refresh')
     def refresh():
@@ -120,7 +120,7 @@ def create_app(root=DEFAULT_DATA, token=None, crm=None):
 
     @app.post('/decision/<key>')
     def decision(key):
-        reviewer = request.form.get('reviewer','').strip(); session['reviewer'] = reviewer
+        reviewer = 'Local reviewer'
         choice = request.form.get('choice', '')
         tab = request.form.get('tab','queue')
         try:
