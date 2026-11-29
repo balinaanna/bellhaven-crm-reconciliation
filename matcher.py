@@ -1,6 +1,7 @@
 """Explainable, offline matching against a complete collector snapshot. No API writes."""
 import argparse
 from collections import Counter, defaultdict
+from contextlib import closing
 import hashlib
 import html
 import json
@@ -210,7 +211,7 @@ def match_all(locations, accounts, contacts):
 
 def load_snapshot(root, run_id=None):
     dbpath = root / 'bellhaven.sqlite3'
-    with sqlite3.connect(dbpath.resolve().as_uri() + '?mode=ro', uri=True) as db:
+    with closing(sqlite3.connect(dbpath.resolve().as_uri() + '?mode=ro', uri=True)) as db:
         if run_id:
             run = db.execute("SELECT id,status FROM runs WHERE id=?", (run_id,)).fetchone()
         else:

@@ -1,6 +1,6 @@
 # Bellhaven CRM reconciliation
 
-Current milestone: read-only collection and matching reports. Review decisions and CRM writes are not implemented yet.
+Current milestone: collection, matching, and a local review app with persistent decisions and approval-gated CRM writes. No live CRM changes have been made during development.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ The collector uses GET requests only. It follows community links from the homepa
 - `sources`: source URL, capture timestamp, snapshot file path, and SHA-256 hash.
 - `observations`: parsed location/account/contact records as JSON, linked to their run and source.
 
-`data/snapshots/<run-id>/` contains raw HTML/API JSON and a scan summary. SQLite uses ordinary columns for identifiers and JSON for source fields to keep this first milestone small. API authorization headers are never stored. The data directory is ignored by Git; retain it between runs.
+`data/snapshots/<run-id>/` contains raw HTML/API JSON and a scan summary. SQLite uses ordinary columns for identifiers and JSON for source fields. The review app adds `proposals` for saved decisions and `write_steps` for resumable API operations. API authorization headers are never stored. The data directory is ignored by Git; retain it between runs.
 
 A run is complete only when all sources have been collected and directory/API pagination checks pass. Failed runs retain their evidence and error, but publish no parsed observations. Future matching must select only complete runs. Historical snapshots are intentional; collecting again never changes the CRM.
 
@@ -60,4 +60,45 @@ If the latest collection failed, matching stops. Use `--run-id <complete-run-id>
 - Inactive records and competing matches require investigation. A single CRM account cannot silently match multiple website locations.
 - Care mappings: Memory Support → Memory Care; Short-Term Rehabilitation & Nursing → Skilled Nursing; Assisted Living and Independent Living retain their labels. Multiple offerings remain visible and flagged for review because the API schema does not define how its single care_type field represents combinations. Phone discrepancies are shown as evidence, not silently updated.
 
-Reports have stable proposal keys and are deterministic on the same inputs. Decision persistence, stale-data checks at approval, resumable writes, and daily scheduling belong to the next milestone; stable keys alone do not implement those guarantees.
+Reports have stable proposal keys and are deterministic on the same inputs. The review app provides decision persistence, stale-data checks at approval, and resumable writes. Daily schedule configuration remains a subsequent milestone.
+
+## Review app
+
+```sh
+python3 app.py --read-only
+```
+
+Open http://127.0.0.1:8765. This mode disables CRM writes; rejection and investigation decisions still save locally. The interface has four views: To review, Investigate, Decision history, and Already matched. Each proposed action has its own decision, including each losing duplicate record.
+
+To enable approved writes, stop the read-only server and run:
+
+```sh
+python3 app.py
+```
+
+Supply the token at the hidden prompt (or set `BELLHAVEN_API_TOKEN`). The token stays in server memory. Approval requires a reviewer name and a valid local form token. The app binds only to loopback. This is a single-user local tool, not a hosted authenticated service.
+
+**Approve and apply** saves approval, checks current CRM records and billing conditions, executes that specific action, then reads the account back. Only verified changes show as applied. The history links to the CRM browser after success. Rejection requires a reason and never writes to CRM. Investigation decisions save a reason locally without pretending to resolve the evidence.
+
+### Refresh and reruns
+
+`Refresh saved scan` imports the latest saved collection; it does not scrape or fetch the CRM. To fetch current evidence and then refresh the queue:
+
+```sh
+python3 collector.py
+python3 app.py --refresh-only
+```
+
+Action identities exclude scan timestamps and before-values. Unchanged approved, rejected, or deferred items keep their decisions across refreshes and restarts. Pending items receive refreshed evidence; unsupported pending items leave the current queue. Changed proposed outcomes receive a new identity and require a new decision. Never delete the database to rerun: it contains the decision history.
+
+### Failure handling and limits
+
+- Current evidence-bearing CRM accounts must match the reviewed baseline before writing. Direct re-parenting rechecks the billing SOP immediately before PATCH.
+- CHOW creates a new account without copying balances, then changes only the old account's `chow_current_account`. Existing notes and all other old business fields are verified unchanged.
+- Every write step is saved before transmission. A unique review marker in the new account note allows a lost create response to be reconciled without a second POST. An uncertain create with no marker visible is blocked for manual investigation rather than retried blindly.
+- **Check / resume approved change** reconciles saved steps. It can complete an interrupted CHOW link or recognize a PATCH that succeeded despite a lost response. It never approves a pending/rejected proposal.
+- Stale baselines block writing. Recovery from external edits that invalidate an existing approval needs manual investigation; this version deliberately has no automatic override or approval reset.
+- The API does not document conditional updates or idempotency keys. Preflight reads and post-write verification reduce risk but cannot eliminate a concurrent external edit between GET and PATCH. Local file locking prevents concurrent writes from this app only.
+- The live GET adapter has been checked against the sandbox. Write behavior and failure recovery are tested against a fake CRM; first real approval is still needed to verify the sandbox's undocumented create/update response behavior end to end.
+
+Keep a backup of `data/` before your recorded review. The final assignment still requires your real approvals, CRM verification, demo recording, and submission materials.
