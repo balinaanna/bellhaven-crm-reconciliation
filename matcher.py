@@ -13,7 +13,7 @@ from difflib import SequenceMatcher
 
 from collector import DEFAULT_DATA
 
-RULE_VERSION = '1'
+RULE_VERSION = '2'
 CARE = {'Assisted Living': 'Assisted Living', 'Memory Support': 'Memory Care',
         'Short-Term Rehabilitation & Nursing': 'Skilled Nursing', 'Independent Living': 'Independent Living'}
 WORDS = {'street': 'st', 'road': 'rd', 'avenue': 'ave', 'lane': 'ln', 'drive': 'dr',
@@ -81,7 +81,8 @@ def candidate(location, account, contacts):
     full_address = same_address and same_city and same_state and same_zip
     corroborated = same_name or same_phone or same_admin
     po_box = bool(re.match(r'^p\s*o\s+box\b', norm(account.get('billing_street'))))
-    eligible = (full_address and (not care_conflict or corroborated)) or (
+    zip_correction = same_address and same_city and same_state and not same_zip and same_name and same_phone and same_admin
+    eligible = zip_correction or (full_address and (not care_conflict or corroborated)) or (
         same_city and same_state and same_zip and same_name and (same_phone or same_admin))
     uncertain = not eligible and (same_phone or same_admin or (same_state and same_name) or
                                   (same_city and same_state and similarity >= 0.8))
@@ -89,7 +90,7 @@ def candidate(location, account, contacts):
                 eligible=bool(eligible and not protected), uncertain=bool(uncertain and not protected),
                 historical=protected, full_address=full_address, po_box=po_box,
                 rank=[int(same_admin), int(same_phone), int(same_name)],
-                address_review=eligible and not full_address)
+                zip_correction=zip_correction, address_review=eligible and not full_address and not zip_correction)
 
 
 def create_fields(location, parent_id):
@@ -144,6 +145,9 @@ def match_all(locations, accounts, contacts):
                 a = selected['account']; f['selected_account_id'] = a['account_id']
                 f['confidence'] = 'High' if any(selected['rank']) else 'Moderate'
                 changes = []
+                if selected['zip_correction']:
+                    changes.append(change('billing_zip', a.get('billing_zip'), location['zip']))
+                    f['notes'].append('ZIP differs, but street, city, state, name, phone and active administrator agree. Propose ZIP correction for approval.')
                 if a['name'] != location['name']: changes.append(change('name', a['name'], location['name']))
                 if 'Care type needs review' in selected['conflicts']:
                     f['notes'].append('CRM care type conflicts with website offerings; confirm the mapping before changing it.')

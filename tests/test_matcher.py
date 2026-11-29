@@ -67,6 +67,17 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(f['classification'], 'Needs investigation')
         self.assertEqual(f['actions'], [])
 
+    def test_zip_typo_with_independent_corroboration(self):
+        contacts = [dict(account_id='a', name='Alex Smith', title='Administrator', is_active=True)]
+        f = report([dict(ACCOUNT, billing_zip='01243')], contacts=contacts)[0]
+        self.assertEqual(f['classification'], 'Field correction')
+        self.assertEqual(f['actions'][0]['changes'], [{'field': 'billing_zip', 'before': '01243', 'after': '01234'}])
+
+    def test_zip_conflict_without_corroboration_stays_unresolved(self):
+        f = report([dict(ACCOUNT, billing_zip='01243', phone='')])[0]
+        self.assertEqual(f['classification'], 'Needs investigation')
+        self.assertEqual(f['actions'], [])
+
     def test_po_box_preserved(self):
         f = report([dict(ACCOUNT, billing_street='PO Box 517')])[0]
         self.assertEqual(f['classification'], 'Matched — review details')
